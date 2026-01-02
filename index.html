@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WordQuest - 3000單字大冒險</title>
+    <style>
+        :root {
+            --primary: #4A90E2;
+            --secondary: #FF6B6B;
+            --accent: #FFD93D;
+            --bg: #F0F4F8;
+            --card-bg: #FFFFFF;
+            --text: #333333;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        /* Header Area */
+        header {
+            width: 100%;
+            background: var(--primary);
+            color: white;
+            padding: 1rem 0;
+            text-align: center;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        h1 { margin: 0; font-size: 1.5rem; }
+        .score-board { margin-top: 5px; font-weight: bold; }
+
+        /* Main Container */
+        .container {
+            width: 90%;
+            max-width: 600px;
+            margin-top: 2rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        /* Theme Selector */
+        .theme-selector {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .theme-btn {
+            background: white;
+            border: 2px solid var(--primary);
+            color: var(--primary);
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: bold;
+        }
+
+        .theme-btn.active, .theme-btn:hover {
+            background: var(--primary);
+            color: white;
+        }
+
+        /* Flashcard Area */
+        .card-area {
+            perspective: 1000px;
+            height: 200px;
+            cursor: pointer;
+        }
+
+        .flashcard {
+            width: 100%;
+            height: 100%;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.6s;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+            border-radius: 15px;
+        }
+
+        .flashcard.flipped {
+            transform: rotateY(180deg);
+        }
+
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border-radius: 15px;
+            background: var(--card-bg);
+            padding: 20px;
+            box-sizing: border-box;
+            text-align: center;
+        }
+
+        .card-front {
+            border-bottom: 5px solid var(--primary);
+        }
+
+        .card-back {
+            background: #FFF8E1;
+            transform: rotateY(180deg);
+            border-bottom: 5px solid var(--accent);
+        }
+
+        .word-text { font-size: 2.5rem; font-weight: 800; color: var(--primary); }
+        .phonetic { color: #666; margin-top: 10px; }
+        .definition { font-size: 1.5rem; font-weight: bold; color: var(--text); }
+        .example { font-style: italic; color: #555; margin-top: 10px; font-size: 0.9rem;}
+
+        /* Quiz Options */
+        .options-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .option-btn {
+            background: white;
+            border: none;
+            padding: 15px;
+            border-radius: 10px;
+            font-size: 1rem;
+            cursor: pointer;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            transition: transform 0.2s, background 0.2s;
+        }
+
+        .option-btn:hover { transform: translateY(-3px); }
+        
+        .correct { background-color: #4CAF50 !important; color: white; }
+        .wrong { background-color: var(--secondary) !important; color: white; }
+
+        /* Controls */
+        .next-btn {
+            background: var(--text);
+            color: white;
+            border: none;
+            padding: 15px;
+            border-radius: 10px;
+            font-size: 1.1rem;
+            cursor: pointer;
+            display: none; /* Hidden initially */
+        }
+
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>WordQuest 🛡️</h1>
+        <div class="score-board">✨ 分數: <span id="score">0</span> | 🔥 連續: <span id="streak">0</span></div>
+    </header>
+
+    <div class="container">
+        <div class="theme-selector" id="themeContainer">
+            </div>
+
+        <div class="card-area" onclick="flipCard()">
+            <div class="flashcard" id="flashcard">
+                <div class="card-face card-front">
+                    <div class="word-text" id="displayWord">Loading...</div>
+                    <div class="phonetic" id="displayPhonetic"></div>
+                    <div style="margin-top:20px; font-size:0.8rem; color:#999;">(點擊卡片查看例句)</div>
+                </div>
+                <div class="card-face card-back">
+                    <div class="definition" id="displayMeaning"></div>
+                    <div class="example" id="displayExample"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="options-grid" id="optionsContainer">
+            </div>
+
+        <button class="next-btn" id="nextBtn" onclick="nextQuestion()">下一題 ➔</button>
+    </div>
+
+    <script>
+        // 1. 資料庫 (模擬 JSON 結構，未來可擴充至 3000 字)
+        const wordData = [
+            { id: 1, word: "Ambition", phonetic: "/æmˈbɪʃ.ən/", meaning: "抱負、野心", example: "She has a lot of ambition.", theme: "business" },
+            { id: 2, word: "Collaborate", phonetic: "/kəˈlæb.ə.reɪt/", meaning: "合作", example: "We need to collaborate on this project.", theme: "business" },
+            { id: 3, word: "Delicious", phonetic: "/dɪˈlɪʃ.əs/", meaning: "美味的", example: "This pasta is delicious.", theme: "food" },
+            { id: 4, word: "Nutrition", phonetic: "/njuːˈtrɪʃ.ən/", meaning: "營養", example: "Good nutrition is essential.", theme: "food" },
+            { id: 5, word: "Destination", phonetic: "/ˌdes.tɪˈneɪ.ʃən/", meaning: "目的地", example: "We arrived at our destination.", theme: "travel" },
+            { id: 6, word: "Itinerary", phonetic: "/aɪˈtɪn.ə.rer.i/", meaning: "行程計畫", example: "Check the itinerary for details.", theme: "travel" },
+            { id: 7, word: "Strategy", phonetic: "/ˈstræt.ə.dʒi/", meaning: "策略", example: "We need a new marketing strategy.", theme: "business" },
+            { id: 8, word: "Appetizer", phonetic: "/ˈæp.ə.taɪ.zər/", meaning: "開胃菜", example: "Let's order some appetizers.", theme: "food" },
+            { id: 9, word: "Souvenir", phonetic: "/ˌsuː.vəˈnɪər/", meaning: "紀念品", example: "I bought a souvenir in Paris.", theme: "travel" },
+            { id: 10, word: "Innovation", phonetic: "/ˌɪn.əˈveɪ.ʃən/", meaning: "創新", example: "Innovation drives progress.", theme: "business" }
+        ];
+
+        // 2. 狀態管理
+        let currentTheme = 'all';
+        let currentWordObj = null;
+        let score = 0;
+        let streak = 0;
+        let isAnswered = false;
+
+        // 3. 初始化
+        window.onload = () => {
+            renderThemes();
+            loadNewWord();
+        };
+
+        // 4. 渲染主題按鈕
+        function renderThemes() {
+            const themes = ['all', ...new Set(wordData.map(w => w.theme))];
+            const container = document.getElementById('themeContainer');
+            
+            themes.forEach(theme => {
+                const btn = document.createElement('button');
+                btn.className = `theme-btn ${theme === 'all' ? 'active' : ''}`;
+                btn.innerText = theme.charAt(0).toUpperCase() + theme.slice(1);
+                btn.onclick = () => changeTheme(theme, btn);
+                container.appendChild(btn);
+            });
+        }
+
+        // 5. 切換主題
+        function changeTheme(theme, btnElement) {
+            currentTheme = theme;
+            document.querySelectorAll('.theme-btn').forEach(b => b.classList.remove('active'));
+            btnElement.classList.add('active');
+            score = 0; streak = 0; // 重置分數
+            updateScoreUI();
+            nextQuestion();
+        }
+
+        // 6. 載入新單字
+        function loadNewWord() {
+            isAnswered = false;
+            document.getElementById('flashcard').classList.remove('flipped');
+            document.getElementById('nextBtn').style.display = 'none';
+
+            // 根據主題篩選
+            let filteredWords = currentTheme === 'all' 
+                ? wordData 
+                : wordData.filter(w => w.theme === currentTheme);
+            
+            // 隨機選一個字
+            currentWordObj = filteredWords[Math.floor(Math.random() * filteredWords.length)];
+
+            // 更新卡片 UI
+            document.getElementById('displayWord').innerText = currentWordObj.word;
+            document.getElementById('displayPhonetic').innerText = currentWordObj.phonetic;
+            document.getElementById('displayMeaning').innerText = currentWordObj.meaning;
+            document.getElementById('displayExample').innerText = `"${currentWordObj.example}"`;
+
+            // 生成選項 (1個正確 + 3個錯誤)
+            generateOptions(currentWordObj, filteredWords);
+        }
+
+        // 7. 生成選項邏輯
+        function generateOptions(correctObj, pool) {
+            const container = document.getElementById('optionsContainer');
+            container.innerHTML = '';
+
+            // 取得錯誤選項 (排除正確答案)
+            let wrongOptions = wordData.filter(w => w.id !== correctObj.id);
+            // 隨機打亂並取3個
+            wrongOptions = wrongOptions.sort(() => 0.5 - Math.random()).slice(0, 3);
+            
+            // 合併並打亂
+            let options = [correctObj, ...wrongOptions].sort(() => 0.5 - Math.random());
+
+            options.forEach(opt => {
+                const btn = document.createElement('button');
+                btn.className = 'option-btn';
+                btn.innerText = opt.meaning;
+                btn.onclick = () => checkAnswer(opt.id, btn);
+                container.appendChild(btn);
+            });
+        }
+
+        // 8. 檢查答案
+        function checkAnswer(selectedId, btnElement) {
+            if (isAnswered) return; // 防止重複點擊
+            isAnswered = true;
+
+            const allBtns = document.querySelectorAll('.option-btn');
+            
+            if (selectedId === currentWordObj.id) {
+                // 答對
+                btnElement.classList.add('correct');
+                score += 10;
+                streak++;
+                document.getElementById('flashcard').classList.add('flipped'); // 自動翻卡
+                playSound('bingo'); // 假裝有聲音
+            } else {
+                // 答錯
+                btnElement.classList.add('wrong');
+                streak = 0;
+                // 標示出正確答案
+                allBtns.forEach(b => {
+                    if (b.innerText === currentWordObj.meaning) b.classList.add('correct');
+                });
+            }
+
+            updateScoreUI();
+            document.getElementById('nextBtn').style.display = 'block';
+        }
+
+        // 9. 下一題
+        function nextQuestion() {
+            loadNewWord();
+        }
+
+        // UI 輔助功能
+        function flipCard() {
+            document.getElementById('flashcard').classList.toggle('flipped');
+        }
+
+        function updateScoreUI() {
+            document.getElementById('score').innerText = score;
+            document.getElementById('streak').innerText = streak;
+        }
+
+        function playSound(type) {
+            // 這裡可以加入實際的音效邏輯
+            console.log(`Sound: ${type}`);
+        }
+    </script>
+</body>
+</html>
